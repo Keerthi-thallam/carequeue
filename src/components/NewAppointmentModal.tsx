@@ -9,6 +9,9 @@ interface NewAppointmentModalProps {
   providers: Provider[];
   services: Service[];
   slots: TimeSlot[];
+  isLoading: boolean;
+  loadError: string | null;
+  onRetry: () => Promise<void>;
   onSubmit: (params: {
     patientName: string;
     patientPhone: string;
@@ -17,7 +20,7 @@ interface NewAppointmentModalProps {
     serviceId: number;
     slotId: number;
     notes?: string;
-  }) => { success: boolean; error?: string };
+  }) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
@@ -26,6 +29,9 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
   providers,
   services,
   slots,
+  isLoading,
+  loadError,
+  onRetry,
   onSubmit,
 }) => {
   const [patientName, setPatientName] = useState('');
@@ -40,13 +46,25 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
   if (!isOpen) return null;
 
   const today = getTodayDateString();
+  const selectedProviderId = providers.some((provider) => provider.id === providerId)
+    ? providerId
+    : providers[0]?.id;
+  const providerServices = services.filter((service) => service.providerId === selectedProviderId);
+  const selectedServiceId = providerServices.some((service) => service.id === serviceId)
+    ? serviceId
+    : providerServices[0]?.id;
   const availableSlots = slots.filter(
-    (s) => s.providerId === providerId && s.date === today && !s.isBooked
+    (slot) => slot.providerId === selectedProviderId && slot.date === today && !slot.isBooked
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!selectedProviderId || !selectedServiceId) {
+      setError('Clinic providers and services are unavailable. Check the API connection and retry.');
+      return;
+    }
 
     if (!slotId) {
       setError('Please select an available time slot.');
@@ -60,12 +78,12 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
 
     const email = patientEmail.trim() || `${patientName.toLowerCase().replace(/\s+/g, '.')}@patient.clinic`;
 
-    const res = onSubmit({
+    const res = await onSubmit({
       patientName,
       patientPhone,
       patientEmail: email,
-      providerId,
-      serviceId,
+      providerId: selectedProviderId,
+      serviceId: selectedServiceId,
       slotId,
       notes,
     });
@@ -94,6 +112,22 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+          {loadError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 space-y-2">
+              <p>Could not load live clinic data. Make sure FastAPI and MySQL are running.</p>
+              <p className="text-[11px] break-words">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => void onRetry()}
+                className="font-semibold underline"
+              >
+                Retry connection
+              </button>
+            </div>
+          )}
+          {isLoading && (
+            <p className="text-slate-500">Loading live providers, services, and slots...</p>
+          )}
           {error && (
             <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -142,13 +176,15 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Attending Doctor</label>
                 <select
-                  value={providerId}
+                  value={selectedProviderId || ''}
                   onChange={(e) => {
                     setProviderId(Number(e.target.value));
                     setSlotId(null);
                   }}
+                  disabled={providers.length === 0 || isLoading}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                 >
+                  {providers.length === 0 && <option value="">No providers available</option>}
                   {providers.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -160,11 +196,13 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Service Type</label>
                 <select
-                  value={serviceId}
+                  value={selectedServiceId || ''}
                   onChange={(e) => setServiceId(Number(e.target.value))}
+                  disabled={providerServices.length === 0 || isLoading}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                 >
-                  {services.map((s) => (
+                  {providerServices.length === 0 && <option value="">No services available</option>}
+                  {providerServices.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.title} (${s.price})
                     </option>
@@ -177,9 +215,11 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
               <label className="block font-semibold text-slate-700 mb-1">
                 Select Today's Slot ({availableSlots.length} available)
               </label>
-              {availableSlots.length === 0 ? (
+              {isLoading ? (
+                <p className="text-slate-500 text-xs py-2">Checking today's availability...</p>
+              ) : availableSlots.length === 0 ? (
                 <p className="text-rose-600 text-xs py-2">
-                  No slots open today for this specialist.
+                  {loadError ? 'Slots are unavailable until the API connection is restored.' : 'No slots open today for this specialist.'}
                 </p>
               ) : (
                 <div className="grid grid-cols-4 gap-1.5 max-h-32 overflow-y-auto p-1 border border-slate-200 rounded-xl">
@@ -223,9 +263,11 @@ export const NewAppointmentModal: React.FC<NewAppointmentModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={!slotId}
+              disabled={!slotId || !selectedProviderId || !selectedServiceId || isLoading || Boolean(loadError)}
               className={`px-4 py-2 rounded-xl text-white font-semibold transition ${
-                slotId ? 'bg-teal-700 hover:bg-teal-800' : 'bg-slate-400 cursor-not-allowed'
+                slotId && selectedProviderId && selectedServiceId && !isLoading && !loadError
+                  ? 'bg-teal-700 hover:bg-teal-800'
+                  : 'bg-slate-400 cursor-not-allowed'
               }`}
             >
               Issue Token

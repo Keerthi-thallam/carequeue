@@ -59,12 +59,4 @@ export interface QueueStats {
   avgWaitMinutes: number;
 }
 
-export type ActiveTab = 'admin' | 'patient_portal' | 'mysql_architecture';
-
-export interface SqlExecutionResult {
-  query: string;
-  rowCount: number;
-  columns: string[];
-  rows: Record<string, any>[];
-  executionTimeMs: number;
-}
+export type ActiveTab = 'admin' | 'patient_portal';

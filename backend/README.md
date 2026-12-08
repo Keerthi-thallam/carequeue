@@ -4,7 +4,7 @@ This backend uses FastAPI for HTTP endpoints and MySQL for persistent storage. S
 
 ## Setup
 
-1. Install MySQL 8 and create a database user with permission to create/use `carequeue_db`.
+1. Install MySQL 8 and create a database user with permission to use `carequeue`.
 2. From the repository root, create a local backend environment file:
 
    ```powershell

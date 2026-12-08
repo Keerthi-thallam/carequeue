@@ -1,8 +1,8 @@
-CREATE DATABASE IF NOT EXISTS carequeue_db
+CREATE DATABASE IF NOT EXISTS carequeue
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE carequeue_db;
+USE carequeue;
 
 CREATE TABLE IF NOT EXISTS providers (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   service_id INT UNSIGNED NOT NULL,
   slot_id INT UNSIGNED NOT NULL UNIQUE,
   appointment_date DATE NOT NULL,
+  appointment_time TIME NOT NULL,
   status ENUM(
     'confirmed',
     'checked_in',
@@ -100,16 +101,16 @@ CREATE TABLE IF NOT EXISTS token_counters (
 INSERT INTO providers
   (id, name, specialty, department, room_number, avatar_url, available_days)
 VALUES
-  (1, 'Dr. Sarah Chen, MD', 'Internal Medicine', 'General Care & Diagnostics', 'Suite 204',
+  (1, 'Jungkook', 'Internal Medicine', 'General Care & Diagnostics', 'Suite 204',
    'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=240',
    JSON_ARRAY('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday')),
-  (2, 'Dr. Marcus Vance, MD', 'Cardiovascular Care', 'Heart & Vascular', 'Suite 310',
+  (2, 'V', 'Cardiovascular Care', 'Heart & Vascular', 'Suite 310',
    'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=240',
    JSON_ARRAY('Tuesday', 'Wednesday', 'Thursday')),
-  (3, 'Dr. Elena Rostova, MD', 'Pediatrics & Adolescent Care', 'Children''s Health', 'Suite 108',
+  (3, 'RM', 'Pediatrics & Adolescent Care', 'Children''s Health', 'Suite 108',
    'https://images.unsplash.com/photo-1594824813575-5244beeb8c27?auto=format&fit=crop&q=80&w=240',
    JSON_ARRAY('Monday', 'Tuesday', 'Wednesday', 'Friday')),
-  (4, 'Dr. James Wilson, DO', 'Dermatology & Skin Health', 'Dermatology Clinic', 'Suite 402',
+  (4, 'JIN', 'Dermatology & Skin Health', 'Dermatology Clinic', 'Suite 402',
    'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=240',
    JSON_ARRAY('Monday', 'Thursday', 'Friday'))
 ON DUPLICATE KEY UPDATE

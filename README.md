@@ -1,8 +1,8 @@
 # CareQueue — Clinical Appointment & Queue Management System
 
-> **Stack:** React 19 + TypeScript + Tailwind CSS + MySQL Relational Database Architecture (InnoDB)
+> **Stack:** React 19 + TypeScript + Tailwind CSS + FastAPI + MySQL (InnoDB)
 
-CareQueue is a healthcare appointment scheduling and live clinic queue management application. It is engineered with a strict **relational MySQL database architecture**, featuring a patient booking web portal, a staff reception queue desk, and an interactive in-app SQL console.
+CareQueue is a live healthcare appointment scheduling and clinic queue management application. It uses a React interface, FastAPI REST endpoints, and MySQL persistence.
 
 ---
 
@@ -22,11 +22,10 @@ CareQueue is a healthcare appointment scheduling and live clinic queue managemen
 - **Operational Metrics:** Real-time counters for waiting patients, active consultations, total daily appointments, and average wait time.
 - **Walk-in Booking Modal:** Receptionist intake form that atomically creates a patient record and reserves a slot.
 
-### 3. MySQL Architecture & SQL Runner (`src/components/InterviewKit.tsx`)
-- **Interactive SQL Runner:** An in-browser query console allowing you to run live queries (`SELECT * FROM appointments;`, `SELECT * FROM time_slots;`) against the active relational store with real-time execution timing.
-- **Production MySQL DDL (`src/data/mysqlSchema.ts`):** Complete copy-ready SQL schema with InnoDB engine settings, foreign keys, and composite unique indexes.
-- **Race Condition Guide:** Deep-dive into MySQL row-level exclusive locks (`SELECT ... FOR UPDATE`) preventing double-booking during high-traffic spikes.
-- **Full-Stack Controller Snippet:** Production TypeScript code demonstrating `mysql2/promise` connection pooling, ACID transaction rollback, and React custom hooks.
+### 3. FastAPI & MySQL Backend (`backend/main.py`)
+- **Live REST API:** Providers, services, slots, appointments, and queue status operations.
+- **Transactional Booking:** Row-level locking and atomic slot reservation prevent double-booking.
+- **Persistent Records:** Appointments, patients, services, providers, and slots are stored in MySQL.
 
 ---
 
@@ -109,13 +108,11 @@ COMMIT;
     │   ├── Navbar.tsx           # Global navigation with queue counters
     │   ├── PatientPortal.tsx    # Patient-facing appointment booking & token pass
     │   ├── AdminDashboard.tsx   # Staff queue station, caller, & agenda table
-    │   ├── InterviewKit.tsx     # Architecture viewer, DDL script, & SQL Runner
     │   └── NewAppointmentModal.tsx # Reception walk-in intake dialog
     ├── data/
     │   ├── mockData.ts          # Seed data for doctors, services, and initial slots
-    │   └── mysqlSchema.ts       # Production SQL DDL script, query samples, & API spec
     └── services/
-        └── dbStore.ts           # In-memory relational store & SQL query executor
+        └── dbStore.ts           # FastAPI client for live MySQL-backed operations
 ```
 
 ---
@@ -125,6 +122,8 @@ COMMIT;
 ### Prerequisites
 - Node.js 18+ or 20+
 - npm
+- Python 3.10+
+- MySQL 8+
 
 ### Installation & Development
 
@@ -150,13 +149,3 @@ npm run build
 ```
 
 ---
-
-## 🎯 Interview Quick-Reference Guide
-
-1. **Why MySQL instead of a NoSQL document store (MongoDB/Firestore)?**
-   - Healthcare scheduling is inherently relational: doctors, time slots, and patient appointments have strict 1:N and 1:1 constraints. Foreign keys ensure orphan appointments cannot exist, and InnoDB ACID transactions prevent slot collision anomalies.
-2. **How does the SQL Console connect to the React UI?**
-   - The interactive SQL runner targets the application's unified relational state. Any booking made in the Patient Portal or any status change in the Staff Admin updates the relational tables in real time, queryable immediately with `SELECT * FROM appointments;`.
-3. **What is the index strategy?**
-   - `time_slots(provider_id, slot_date, start_time)` has a composite unique constraint to physically prevent overlapping slots.
-   - `appointments(appointment_date, status)` has a composite index to ensure daily queue queries (`status = 'checked_in'`) execute in sub-millisecond time.

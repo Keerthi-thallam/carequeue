@@ -36,7 +36,7 @@ def get_connection() -> MySQLConnection:
         port=int(os.getenv("DB_PORT", "3306")),
         user=os.getenv("DB_USER", "carequeue_user"),
         password=os.getenv("DB_PASSWORD", ""),
-        database=os.getenv("DB_NAME", "carequeue_db"),
+        database=os.getenv("DB_NAME", "carequeue"),
         connection_timeout=5,
     )
 
@@ -139,11 +139,17 @@ def list_available_slots(
                 WHERE provider_id = %s
                   AND slot_date = %s
                   AND is_booked = 0
+                  AND slot_date >= CURRENT_DATE
+                  AND (slot_date > CURRENT_DATE OR start_time > CURRENT_TIME)
                 ORDER BY start_time
                 """,
                 (provider_id, slot_date),
             )
-            return cursor.fetchall()
+            slots = cursor.fetchall()
+            for slot in slots:
+                slot["start_time"] = str(slot["start_time"])
+                slot["end_time"] = str(slot["end_time"])
+            return slots
     finally:
         connection.close()
 
@@ -205,7 +211,7 @@ def create_appointment(appointment: AppointmentCreate) -> dict:
             cursor.execute(
                 """
                 INSERT INTO token_counters (provider_id, next_number)
-                VALUES (%s, %s, 100)
+                VALUES (%s, %s)
                 ON DUPLICATE KEY UPDATE next_number = next_number
                 """,
                 (appointment.provider_id, 100),
@@ -243,8 +249,8 @@ def create_appointment(appointment: AppointmentCreate) -> dict:
                 """
                 INSERT INTO appointments
                   (token_number, patient_id, provider_id, service_id, slot_id,
-                   appointment_date, status, notes)
-                VALUES (%s, %s, %s, %s, %s, %s, 'confirmed', %s)
+                   appointment_date, appointment_time, status, notes)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'confirmed', %s)
                 """,
                 (
                     token_number,
@@ -253,6 +259,7 @@ def create_appointment(appointment: AppointmentCreate) -> dict:
                     appointment.service_id,
                     appointment.slot_id,
                     slot["slot_date"],
+                    slot["start_time"],
                     appointment.notes,
                 ),
             )
@@ -266,7 +273,7 @@ def create_appointment(appointment: AppointmentCreate) -> dict:
             "service_id": appointment.service_id,
             "slot_id": appointment.slot_id,
             "appointment_date": slot["slot_date"],
-            "time": slot["start_time"],
+            "time": str(slot["start_time"]),
             "status": "confirmed",
         }
     except Exception:
@@ -313,7 +320,10 @@ def list_appointments(
                 """,
                 (selected_date,),
             )
-            return cursor.fetchall()
+            appointments = cursor.fetchall()
+            for appointment in appointments:
+                appointment["time"] = str(appointment["time"])
+            return appointments
     finally:
         connection.close()
 

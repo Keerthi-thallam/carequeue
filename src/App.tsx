@@ -3,30 +3,52 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import { ActiveTab, AppointmentStatus } from './types';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActiveTab, AppointmentStatus, Appointment, Provider, Service, TimeSlot } from './types';
 import { dbStore } from './services/dbStore';
 import { Navbar } from './components/Navbar';
 import { AdminDashboard } from './components/AdminDashboard';
 import { PatientPortal } from './components/PatientPortal';
-import { InterviewKit } from './components/InterviewKit';
 import { NewAppointmentModal } from './components/NewAppointmentModal';
-import { CheckCircle, Info, Sparkles, X } from 'lucide-react';
+import { Info, Sparkles, X } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('admin');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' } | null>(null);
 
-  // Store reactive snapshot trigger
-  const [storeTick, setStoreTick] = useState(0);
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [slots, setSlots] = useState<TimeSlot[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const [providerData, serviceData, slotData, appointmentData] = await Promise.all([
+        dbStore.getProviders(),
+        dbStore.getServices(),
+        dbStore.getSlots(),
+        dbStore.getAppointments(),
+      ]);
+      setProviders(providerData);
+      setServices(serviceData);
+      setSlots(slotData);
+      setAppointments(appointmentData);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load clinic data.');
+      showNotification('Unable to connect to the CareQueue API.', 'info');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const unsubscribe = dbStore.subscribe(() => {
-      setStoreTick((prev) => prev + 1);
-    });
-    return unsubscribe;
-  }, []);
+    void refresh();
+  }, [refresh]);
 
   const showNotification = (message: string, type: 'success' | 'info' = 'success') => {
     setNotification({ message, type });
@@ -35,33 +57,31 @@ export default function App() {
     }, 4500);
   };
 
-  const providers = dbStore.getProviders();
-  const services = dbStore.getServices();
-  const slots = dbStore.getSlots();
-  const appointments = dbStore.getAppointments();
-  const queueStats = dbStore.getQueueStats();
-  const currentPatient = dbStore.getCurrentPatient();
-  const nextInQueue = dbStore.getNextInQueue();
+  const queueStats = dbStore.getQueueStats(appointments);
+  const currentPatient = dbStore.getCurrentPatient(appointments);
+  const nextInQueue = dbStore.getNextInQueue(appointments);
 
-  const handleCallNext = () => {
-    const res = dbStore.callNextPatient();
+  const handleCallNext = async () => {
+    const res = await dbStore.callNextPatient(appointments);
     if (res.success && res.appointment) {
       showNotification(`Called ${res.appointment.tokenNumber} (${res.appointment.patientName}) into room.`, 'success');
+      await refresh();
     } else {
       showNotification(res.message, 'info');
     }
   };
 
-  const handleUpdateStatus = (id: number, status: AppointmentStatus) => {
-    const success = dbStore.updateAppointmentStatus(id, status);
+  const handleUpdateStatus = async (id: number, status: AppointmentStatus) => {
+    const success = await dbStore.updateAppointmentStatus(id, status);
     if (success) {
       const app = appointments.find((a) => a.id === id);
       const label = status.replace('_', ' ');
       showNotification(`Token ${app?.tokenNumber || ''} marked as ${label}.`, 'info');
+      await refresh();
     }
   };
 
-  const handleBookFromPatientPortal = (params: {
+  const handleBookFromPatientPortal = async (params: {
     patientName: string;
     patientPhone: string;
     patientEmail: string;
@@ -70,17 +90,18 @@ export default function App() {
     slotId: number;
     notes?: string;
   }) => {
-    const res = dbStore.bookAppointment(params);
+    const res = await dbStore.bookAppointment(params);
     if (res.success && res.appointment) {
       showNotification(
         `New appointment booked: Token ${res.appointment.tokenNumber} for ${res.appointment.patientName}. MySQL slot reserved!`,
         'success'
       );
+      await refresh();
     }
     return res;
   };
 
-  const handleBookFromModal = (params: {
+  const handleBookFromModal = async (params: {
     patientName: string;
     patientPhone: string;
     patientEmail: string;
@@ -89,19 +110,15 @@ export default function App() {
     slotId: number;
     notes?: string;
   }) => {
-    const res = dbStore.bookAppointment(params);
+    const res = await dbStore.bookAppointment(params);
     if (res.success && res.appointment) {
       showNotification(
         `Walk-in registered: Token ${res.appointment.tokenNumber} for ${res.appointment.patientName}.`,
         'success'
       );
+      await refresh();
     }
     return res;
-  };
-
-  const handleResetData = () => {
-    dbStore.resetDatabase();
-    showNotification('Database reset to initial clinical seed state.', 'info');
   };
 
   return (
@@ -110,8 +127,10 @@ export default function App() {
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        onOpenNewAppointment={() => setIsModalOpen(true)}
-        onResetData={handleResetData}
+        onOpenNewAppointment={() => {
+          setIsModalOpen(true);
+          void refresh();
+        }}
         waitingCount={queueStats.checkedInWaiting}
       />
 
@@ -145,6 +164,11 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {isLoading && (
+          <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
+            Loading live clinic data...
+          </div>
+        )}
         {activeTab === 'admin' && (
           <AdminDashboard
             appointments={appointments}
@@ -171,7 +195,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'mysql_architecture' && <InterviewKit />}
       </main>
 
       {/* Footer */}
@@ -180,7 +203,7 @@ export default function App() {
           <div className="flex items-center space-x-2">
             <span className="font-semibold text-slate-800">CareQueue</span>
             <span>—</span>
-            <span>Full-Stack React + MySQL Relational Database Architecture</span>
+            <span>React, FastAPI &amp; MySQL Live Operations</span>
           </div>
 
           <div className="flex items-center space-x-4">
@@ -196,12 +219,6 @@ export default function App() {
             >
               Patient Portal
             </button>
-            <button
-              onClick={() => setActiveTab('mysql_architecture')}
-              className="hover:text-teal-700 font-medium transition"
-            >
-              MySQL Schema & Architecture
-            </button>
           </div>
         </div>
       </footer>
@@ -213,6 +230,9 @@ export default function App() {
         providers={providers}
         services={services}
         slots={slots}
+        isLoading={isLoading}
+        loadError={loadError}
+        onRetry={refresh}
         onSubmit={handleBookFromModal}
       />
     </div>

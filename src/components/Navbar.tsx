@@ -1,12 +1,11 @@
 import React from 'react';
 import { ActiveTab } from '../types';
-import { Activity, Smartphone, LayoutDashboard, Database, RotateCcw, PlusCircle, CheckCircle2 } from 'lucide-react';
+import { Activity, Smartphone, LayoutDashboard, PlusCircle } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   onOpenNewAppointment: () => void;
-  onResetData: () => void;
   waitingCount: number;
 }
 
@@ -14,7 +13,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   onOpenNewAppointment,
-  onResetData,
   waitingCount,
 }) => {
   return (
@@ -30,11 +28,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex items-center space-x-2">
                 <span className="font-bold text-lg tracking-tight text-white">CareQueue</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-teal-950 text-teal-300 border border-teal-800 font-medium">
-                  Full-Stack Architecture
+                  Live Care Portal
                 </span>
               </div>
               <p className="text-xs text-slate-400 hidden sm:block">
-                Clinic Queue & Appointment System (React + MySQL Architecture)
+                Clinic Appointment & Queue Management
               </p>
             </div>
           </div>
@@ -79,21 +77,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
             </button>
 
-            <button
-              id="tab-mysql-architecture"
-              onClick={() => setActiveTab('mysql_architecture')}
-              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                activeTab === 'mysql_architecture'
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-              }`}
-            >
-              <Database className="w-4 h-4" />
-              <span>MySQL & Architecture</span>
-              <span className="hidden md:inline-block text-[10px] bg-amber-500/20 text-amber-300 px-1.5 rounded border border-amber-500/30">
-                SQL Console
-              </span>
-            </button>
           </nav>
 
           {/* Right Action buttons */}
@@ -108,14 +91,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Walk-in</span>
             </button>
 
-            <button
-              id="btn-reset-data"
-              onClick={onResetData}
-              className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition"
-              title="Reset to Initial Seed Data"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </div>

@@ -14,7 +14,7 @@ export const getTomorrowDateString = (): string => {
 export const INITIAL_PROVIDERS: Provider[] = [
   {
     id: 1,
-    name: 'Dr. Sarah Chen, MD',
+    name: 'Jungkook',
     specialty: 'Internal Medicine',
     department: 'General Care & Diagnostics',
     roomNumber: 'Suite 204',
@@ -23,7 +23,7 @@ export const INITIAL_PROVIDERS: Provider[] = [
   },
   {
     id: 2,
-    name: 'Dr. Marcus Vance, MD',
+    name: 'V',
     specialty: 'Cardiovascular Care',
     department: 'Heart & Vascular',
     roomNumber: 'Suite 310',
@@ -32,7 +32,7 @@ export const INITIAL_PROVIDERS: Provider[] = [
   },
   {
     id: 3,
-    name: 'Dr. Elena Rostova, MD',
+    name: 'RM',
     specialty: 'Pediatrics & Adolescent Care',
     department: 'Children’s Health',
     roomNumber: 'Suite 108',
@@ -41,7 +41,7 @@ export const INITIAL_PROVIDERS: Provider[] = [
   },
   {
     id: 4,
-    name: 'Dr. James Wilson, DO',
+    name: 'JIN',
     specialty: 'Dermatology & Skin Health',
     department: 'Dermatology Clinic',
     roomNumber: 'Suite 402',

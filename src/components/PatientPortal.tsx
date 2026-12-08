@@ -13,7 +13,6 @@ import {
   Sparkles,
   QrCode,
   MapPin,
-  ShieldCheck,
   Search,
   Check,
   AlertCircle,
@@ -36,7 +35,7 @@ interface PatientPortalProps {
     serviceId: number;
     slotId: number;
     notes?: string;
-  }) => { success: boolean; appointment?: Appointment; error?: string };
+  }) => Promise<{ success: boolean; appointment?: Appointment; error?: string }>;
   onSwitchToAdmin: () => void;
 }
 
@@ -84,7 +83,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
     appointments.filter((a) => a.patientEmail.toLowerCase() === patientEmail.toLowerCase()).pop() ||
     appointments[appointments.length - 1];
 
-  const handleBookingSubmit = (e: React.FormEvent) => {
+  const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBookingError(null);
 
@@ -100,8 +99,7 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      const res = onBookAppointment({
+    const res = await onBookAppointment({
         patientName: patientName.trim(),
         patientPhone: patientPhone.trim(),
         patientEmail: patientEmail.trim(),
@@ -119,7 +117,6 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
       } else {
         setBookingError(res.error || 'The selected slot was just claimed. Please choose another.');
       }
-    }, 300);
   };
 
   return (
@@ -495,29 +492,8 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({
             </form>
           </div>
 
-          {/* Sidebar: Booking Summary & Relational Integrity Guarantee */}
+          {/* Booking Summary */}
           <div className="space-y-4">
-            {/* Relational Lock Notice */}
-            <div className="bg-slate-900 text-slate-100 rounded-2xl p-5 border border-slate-800 shadow-xs space-y-3">
-              <div className="flex items-center space-x-2 text-teal-400">
-                <ShieldCheck className="w-4 h-4" />
-                <h4 className="text-xs font-bold uppercase tracking-wider">
-                  MySQL ACID Guarantee
-                </h4>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                When you click Confirm, the backend runs:
-              </p>
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 font-mono text-[11px] text-teal-300 leading-tight">
-                SELECT id FROM time_slots<br />
-                WHERE id = {selectedSlotId || 42} AND is_booked = 0<br />
-                <span className="text-amber-400 font-bold">FOR UPDATE;</span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                Guarantees zero double-booking collisions even with thousands of simultaneous users.
-              </p>
-            </div>
-
             {/* Selected Summary Card */}
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3 text-xs">
               <h4 className="font-bold text-slate-900 border-b border-slate-100 pb-2">
